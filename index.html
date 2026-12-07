@@ -206,6 +206,32 @@ nav a:hover{
   color:var(--accent);
   font-size:2rem;
 }
+.rating-panel{
+  margin:28px auto 0;
+  max-width:620px;
+  background:rgba(255,255,255,.72);
+  border:1px solid rgba(86,128,194,.14);
+  box-shadow:0 12px 35px rgba(42,75,130,.08);
+  border-radius:22px;
+  padding:24px;
+  color:var(--text);
+}
+.rating-panel h2{margin-bottom:6px}
+.rating-summary{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.rating-summary strong{color:#e3a400;font-size:1.45rem}
+.rating-summary span{color:var(--muted);font-size:.9rem}
+.rating-stars{display:flex;justify-content:center;gap:6px;margin:14px 0}
+.rating-star{border:0;background:transparent;color:#b7c0ff;cursor:pointer;font-size:2rem;line-height:1;padding:2px 4px;transition:transform .2s,color .2s}
+.rating-star:hover,.rating-star.selected{color:#e3a400;transform:translateY(-2px)}
+.rating-form{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin-top:12px}
+.rating-form input{min-width:0;border:1px solid rgba(86,128,194,.25);border-radius:10px;padding:12px 14px;font:inherit;color:var(--text);background:rgba(255,255,255,.8)}
+.rating-form input:focus{outline:2px solid var(--accent);outline-offset:2px}
+.rating-submit{border:0;cursor:pointer;margin-top:0}
+.rating-submit:disabled{opacity:.65;cursor:wait}
+.rating-status{min-height:1.4em;margin-top:10px;font-size:.9rem;text-align:center}
+.rating-status.success{color:#197a4d}
+.rating-status.error{color:#b42318}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 /* Features */
 .features{
@@ -385,8 +411,8 @@ footer{
         <p>AI Tools Covered</p>
       </div>
       <div class="stat">
-        <h2>4.2★</h2>
-        <p>Average Rating</p>
+        <h2 id="average-rating">3.2★</h2>
+        <p>Average Rating <span id="rating-count">Starting rating</span></p>
       </div>
     </div>
   </div>
@@ -462,6 +488,31 @@ footer{
   </div>
 </section>
 
+<section aria-labelledby="rating-title">
+  <div class="container">
+    <div class="rating-panel">
+      <h2 id="rating-title">Rate Your Learning Experience</h2>
+      <div class="rating-summary" aria-live="polite">
+        <strong id="rating-summary-value">3.2★</strong>
+        <span id="rating-summary-count">Starting rating</span>
+      </div>
+      <form id="rating-form" class="rating-form">
+        <label class="sr-only" for="rating-email">Your email address</label>
+        <input id="rating-email" name="email" type="email" placeholder="Your email address" autocomplete="email" required>
+        <button class="btn rating-submit" type="submit">Submit Rating</button>
+      </form>
+      <div class="rating-stars" role="group" aria-label="Choose a rating from 1 to 5 stars">
+        <button class="rating-star" type="button" data-rating="1" aria-label="1 star">★</button>
+        <button class="rating-star" type="button" data-rating="2" aria-label="2 stars">★</button>
+        <button class="rating-star" type="button" data-rating="3" aria-label="3 stars">★</button>
+        <button class="rating-star" type="button" data-rating="4" aria-label="4 stars">★</button>
+        <button class="rating-star" type="button" data-rating="5" aria-label="5 stars">★</button>
+      </div>
+      <p id="rating-status" class="rating-status" role="status">Select stars and enter your email to rate.</p>
+    </div>
+  </div>
+</section>
+
 <section>
   <div class="container trust-strip">
     <div class="trust-item"><strong>Live guidance</strong><p>Learn with practical support.</p></div>
@@ -494,6 +545,86 @@ footer{
 </footer>
 
 <script>
+const RATING_API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? ''
+  : 'https://xenz-backend.onrender.com';
+const ratingForm = document.getElementById('rating-form');
+const ratingStars = [...document.querySelectorAll('.rating-star')];
+const ratingEmail = document.getElementById('rating-email');
+const ratingStatus = document.getElementById('rating-status');
+let selectedRating = 0;
+
+function renderRatingSummary(summary){
+  const average = Number(summary.average || 3.2).toFixed(1);
+  const count = Number(summary.count || 0);
+  const countText = count ? `${count} student rating${count === 1 ? '' : 's'}` : 'Starting rating';
+  document.getElementById('average-rating').textContent = `${average}★`;
+  document.getElementById('rating-summary-value').textContent = `${average}★`;
+  document.getElementById('rating-count').textContent = countText;
+  document.getElementById('rating-summary-count').textContent = countText;
+}
+
+function setRating(value){
+  selectedRating = value;
+  ratingStars.forEach(star => {
+    const active = Number(star.dataset.rating) <= value;
+    star.classList.toggle('selected', active);
+    star.setAttribute('aria-pressed', String(active));
+  });
+  if(value){
+    ratingStatus.textContent = `You selected ${value} out of 5 stars.`;
+    ratingStatus.className = 'rating-status';
+  }
+}
+
+ratingStars.forEach(star => star.addEventListener('click', () => setRating(Number(star.dataset.rating))));
+
+async function loadRatingSummary(){
+  try{
+    const response = await fetch(`${RATING_API_BASE}/api/ratings`);
+    if(!response.ok) throw new Error('Unable to load rating');
+    renderRatingSummary(await response.json());
+  }catch(error){
+    console.warn('Rating summary unavailable:', error.message);
+  }
+}
+
+ratingForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if(!selectedRating){
+    ratingStatus.textContent = 'Please choose a star rating first.';
+    ratingStatus.className = 'rating-status error';
+    return;
+  }
+
+  const submitButton = ratingForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  ratingStatus.textContent = 'Saving your rating…';
+  ratingStatus.className = 'rating-status';
+
+  try{
+    const response = await fetch(`${RATING_API_BASE}/api/ratings`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:ratingEmail.value.trim(), rating:selectedRating})
+    });
+    const result = await response.json();
+    if(!response.ok) throw new Error(result.error || 'Unable to save rating');
+    renderRatingSummary(result);
+    ratingStatus.textContent = 'Thank you. Your rating has been recorded.';
+    ratingStatus.className = 'rating-status success';
+    ratingForm.reset();
+    setRating(0);
+  }catch(error){
+    ratingStatus.textContent = error.message;
+    ratingStatus.className = 'rating-status error';
+  }finally{
+    submitButton.disabled = false;
+  }
+});
+
+loadRatingSummary();
+
 function goToCertificate(){
   window.location.href = "certificate.html";
 }

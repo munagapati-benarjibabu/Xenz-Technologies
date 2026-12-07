@@ -107,6 +107,69 @@ async function sendWhatsAppConfirmation(phone, name) {
 
 // Local storage fallback (when Google Sheets is not configured)
 let localStudents = [];
+let localRatings = [];
+
+const INITIAL_RATING = 3.2;
+const RATINGS_SHEET_RANGE = `${process.env.RATINGS_SHEET_NAME || 'Ratings'}!A:C`;
+
+function getRatingSummary(ratings) {
+    const validRatings = ratings
+        .map(r => Number(r.rating))
+        .filter(r => Number.isInteger(r) && r >= 1 && r <= 5);
+
+    if (!validRatings.length) {
+        return { average: INITIAL_RATING, count: 0 };
+    }
+
+    const average = validRatings.reduce((sum, rating) => sum + rating, 0) / validRatings.length;
+    return { average: Number(average.toFixed(1)), count: validRatings.length };
+}
+
+async function getRatingsFromSheets() {
+    if (!sheetsReady) {
+        return localRatings;
+    }
+
+    try {
+        const response = await sheets.spreadsheets.values.get({
+            spreadsheetId: process.env.GOOGLE_SHEET_ID,
+            range: RATINGS_SHEET_RANGE
+        });
+
+        const rows = response.data.values || [];
+        return rows.slice(1).map(row => ({
+            email: row[0] || '',
+            rating: row[1] || '',
+            ratedAt: row[2] || ''
+        }));
+    } catch (error) {
+        console.error('Failed to fetch ratings from Sheets:', error.message);
+        return localRatings;
+    }
+}
+
+async function saveRating(ratingData) {
+    if (!sheetsReady) {
+        localRatings.push(ratingData);
+        return true;
+    }
+
+    try {
+        await sheets.spreadsheets.values.append({
+            spreadsheetId: process.env.GOOGLE_SHEET_ID,
+            range: RATINGS_SHEET_RANGE,
+            valueInputOption: 'USER_ENTERED',
+            requestBody: {
+                values: [[ratingData.email, ratingData.rating, ratingData.ratedAt]]
+            }
+        });
+        return true;
+    } catch (error) {
+        console.error('Failed to save rating to Sheets:', error.message);
+        localRatings.push(ratingData);
+        return false;
+    }
+}
 
 // Helper: Save to Google Sheets
 async function saveToSheets(studentData) {
@@ -187,6 +250,45 @@ app.get('/api/health', (req, res) => {
 // Get Razorpay Key (for frontend)
 app.get('/api/razorpay-key', (req, res) => {
     res.json({ key: process.env.RAZORPAY_KEY_ID });
+});
+
+// Public rating summary. Student emails are never returned.
+app.get('/api/ratings', async (req, res) => {
+    try {
+        const ratings = await getRatingsFromSheets();
+        res.json(getRatingSummary(ratings));
+    } catch (error) {
+        console.error('Failed to fetch ratings:', error.message);
+        res.status(500).json({ error: 'Failed to fetch ratings' });
+    }
+});
+
+// Submit one student rating.
+app.post('/api/ratings', async (req, res) => {
+    try {
+        const email = String(req.body.email || '').trim().toLowerCase();
+        const rating = Number(req.body.rating);
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return res.status(400).json({ error: 'Please enter a valid email address' });
+        }
+
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+            return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5' });
+        }
+
+        const ratings = await getRatingsFromSheets();
+        if (ratings.some(item => String(item.email).toLowerCase() === email)) {
+            return res.status(409).json({ error: 'This email has already submitted a rating' });
+        }
+
+        await saveRating({ email, rating, ratedAt: new Date().toISOString() });
+        const updatedRatings = await getRatingsFromSheets();
+        res.status(201).json(getRatingSummary(updatedRatings));
+    } catch (error) {
+        console.error('Failed to save rating:', error.message);
+        res.status(500).json({ error: 'Failed to save rating' });
+    }
 });
 
 // REMOVED: Unprotected meet-link endpoint was a security risk
