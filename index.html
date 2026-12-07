@@ -178,6 +178,57 @@ nav a:hover{
 .hero{
   text-align:center;
 }
+.hero-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr);
+  align-items:center;
+  gap:28px;
+  text-align:left;
+}
+.hero-copy h1{margin:0}
+.hero-copy p{margin:14px 0 0}
+.hero-copy .hero-actions{justify-content:flex-start}
+.ai-scene-wrap{
+  position:relative;
+  min-height:390px;
+  display:grid;
+  place-items:center;
+  isolation:isolate;
+}
+.ai-scene-wrap::before{
+  content:"";
+  position:absolute;
+  width:72%;
+  height:72%;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(77,214,255,.35),rgba(155,123,255,.18) 42%,transparent 72%);
+  filter:blur(16px);
+  z-index:-1;
+}
+#ai-scene{
+  width:100%;
+  height:390px;
+  display:block;
+  border-radius:30px;
+  border:1px solid rgba(86,128,194,.14);
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(226,238,255,.46));
+  box-shadow:0 22px 60px rgba(42,75,130,.13),inset 0 0 60px rgba(255,255,255,.62);
+  cursor:grab;
+}
+#ai-scene:active{cursor:grabbing}
+.scene-caption{
+  position:absolute;
+  left:24px;
+  bottom:20px;
+  padding:8px 12px;
+  border-radius:999px;
+  color:#31517e;
+  background:rgba(255,255,255,.68);
+  border:1px solid rgba(86,128,194,.14);
+  font-size:.78rem;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+}
 .hero h1{
   font-size:2.6rem;
   max-width:800px;
@@ -347,6 +398,11 @@ footer{
   }
 }
 @media(max-width:900px){
+  .hero-layout{grid-template-columns:1fr;text-align:center}
+  .hero-copy p{margin-left:auto;margin-right:auto}
+  .hero-copy .hero-actions{justify-content:center}
+  .ai-scene-wrap{min-height:330px}
+  #ai-scene{height:330px}
   .features{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 }
@@ -361,6 +417,9 @@ footer{
   .hero h1{font-size:2.05rem;line-height:1.15}
   .hero p{font-size:.92rem;padding:0 10px}
   .stats,.features{grid-template-columns:1fr;gap:14px}
+  .ai-scene-wrap{min-height:270px}
+  #ai-scene{height:270px;border-radius:22px}
+  .scene-caption{left:14px;bottom:14px;font-size:.68rem}
   .courses,.trust-strip{grid-template-columns:1fr;gap:14px}
   .stat,.feature,.testimonial{padding:20px}
   .cta{border-radius:20px;padding:28px 16px}
@@ -394,11 +453,19 @@ footer{
 
 <section class="hero">
   <div class="container">
-    <h1>Learn AI Tools. Build Your Future.</h1>
-    <p>Live practical classes, guided projects, and career-ready AI skills for students and professionals.</p>
-    <div class="hero-actions">
-      <a href="enroll.html" class="btn">Enroll Now</a>
-      <a href="#courses" class="btn secondary-btn">View Courses</a>
+    <div class="hero-layout">
+      <div class="hero-copy">
+        <h1>Learn AI Tools. Build Your Future.</h1>
+        <p>Live practical classes, guided projects, and career-ready AI skills for students and professionals.</p>
+        <div class="hero-actions">
+          <a href="enroll.html" class="btn">Enroll Now</a>
+          <a href="#courses" class="btn secondary-btn">View Courses</a>
+        </div>
+      </div>
+      <div class="ai-scene-wrap">
+        <canvas id="ai-scene" aria-label="Interactive 3D AI learning network"></canvas>
+        <span class="scene-caption">Explore AI learning</span>
+      </div>
     </div>
 
     <div class="stats">
@@ -632,6 +699,149 @@ function goToCertificate(){
 
 function goToProductivityTools(){
   window.location.href = "productivity-tools.html";
+}
+
+/* Lightweight interactive 3D-style AI learning scene */
+const aiScene = document.getElementById('ai-scene');
+const aiContext = aiScene && aiScene.getContext('2d');
+
+if(aiScene && aiContext){
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scenePoints = [];
+  const pointCount = 150;
+  const scenePointer = {x:0,y:0,targetX:0,targetY:0};
+  let sceneWidth = 0;
+  let sceneHeight = 0;
+  let sceneDpr = 1;
+  let sceneRotation = 0;
+
+  for(let i=0;i<pointCount;i++){
+    const y = 1 - (i / (pointCount - 1)) * 2;
+    const radius = Math.sqrt(1 - y * y);
+    const theta = Math.PI * (3 - Math.sqrt(5)) * i;
+    scenePoints.push({
+      x:Math.cos(theta) * radius,
+      y,
+      z:Math.sin(theta) * radius,
+      phase:(i * 0.37) % (Math.PI * 2)
+    });
+  }
+
+  function resizeAiScene(){
+    const box = aiScene.getBoundingClientRect();
+    sceneDpr = Math.min(window.devicePixelRatio || 1, 2);
+    sceneWidth = Math.max(280, box.width);
+    sceneHeight = Math.max(240, box.height);
+    aiScene.width = Math.floor(sceneWidth * sceneDpr);
+    aiScene.height = Math.floor(sceneHeight * sceneDpr);
+    aiContext.setTransform(sceneDpr,0,0,sceneDpr,0,0);
+  }
+
+  function projectPoint(point, rotation, tilt){
+    const cosY = Math.cos(rotation);
+    const sinY = Math.sin(rotation);
+    const rotatedX = point.x * cosY - point.z * sinY;
+    const rotatedZ = point.x * sinY + point.z * cosY;
+    const cosX = Math.cos(tilt);
+    const sinX = Math.sin(tilt);
+    const rotatedY = point.y * cosX - rotatedZ * sinX;
+    const finalZ = point.y * sinX + rotatedZ * cosX;
+    const perspective = 1 / (1.85 - finalZ * .45);
+    const radius = Math.min(sceneWidth, sceneHeight) * .31;
+    return {
+      x:sceneWidth * .5 + rotatedX * radius * perspective,
+      y:sceneHeight * .48 + rotatedY * radius * perspective,
+      z:finalZ,
+      scale:perspective
+    };
+  }
+
+  function drawAiScene(){
+    const tilt = scenePointer.y * .28;
+    sceneRotation += prefersReducedMotion ? 0 : .004;
+    aiContext.clearRect(0,0,sceneWidth,sceneHeight);
+
+    const centerX = sceneWidth * .5;
+    const centerY = sceneHeight * .48;
+    const globeRadius = Math.min(sceneWidth, sceneHeight) * .31;
+    const glow = aiContext.createRadialGradient(centerX,centerY,0,centerX,centerY,globeRadius * 1.4);
+    glow.addColorStop(0,'rgba(77,214,255,.20)');
+    glow.addColorStop(.5,'rgba(155,123,255,.10)');
+    glow.addColorStop(1,'rgba(255,255,255,0)');
+    aiContext.fillStyle = glow;
+    aiContext.fillRect(0,0,sceneWidth,sceneHeight);
+
+    aiContext.save();
+    aiContext.translate(centerX,centerY);
+    aiContext.rotate(-.18 + scenePointer.x * .12);
+    aiContext.strokeStyle = 'rgba(77,150,255,.25)';
+    aiContext.lineWidth = 1;
+    for(let i=0;i<3;i++){
+      aiContext.beginPath();
+      aiContext.ellipse(0,0,globeRadius * (1 + i * .08),globeRadius * (.32 + i * .08),i * .62,0,Math.PI * 2);
+      aiContext.stroke();
+    }
+    aiContext.restore();
+
+    const projected = scenePoints.map(point => projectPoint(point,sceneRotation + scenePointer.x * .22,tilt));
+    for(let i=0;i<projected.length;i++){
+      for(let j=i+1;j<projected.length;j++){
+        const a = projected[i];
+        const b = projected[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        if(dx * dx + dy * dy < 420){
+          const alpha = Math.max(.03,Math.min(.24,(a.z + b.z + 2) * .06));
+          aiContext.strokeStyle = `rgba(71,137,227,${alpha})`;
+          aiContext.beginPath();
+          aiContext.moveTo(a.x,a.y);
+          aiContext.lineTo(b.x,b.y);
+          aiContext.stroke();
+        }
+      }
+    }
+
+    projected.forEach((point,index) => {
+      const depth = Math.max(.25,Math.min(1,(point.z + 1) / 2));
+      const pulse = prefersReducedMotion ? 1 : 1 + Math.sin(Date.now() * .002 + scenePoints[index].phase) * .12;
+      aiContext.beginPath();
+      aiContext.fillStyle = `rgba(77,214,255,${.25 + depth * .7})`;
+      aiContext.arc(point.x,point.y,Math.max(1.2,point.scale * 3.5 * depth * pulse),0,Math.PI * 2);
+      aiContext.fill();
+    });
+
+    const centerGlow = aiContext.createRadialGradient(centerX,centerY,0,centerX,centerY,globeRadius * .42);
+    centerGlow.addColorStop(0,'rgba(255,255,255,.95)');
+    centerGlow.addColorStop(.2,'rgba(77,214,255,.65)');
+    centerGlow.addColorStop(1,'rgba(77,214,255,0)');
+    aiContext.fillStyle = centerGlow;
+    aiContext.beginPath();
+    aiContext.arc(centerX,centerY,globeRadius * .42,0,Math.PI * 2);
+    aiContext.fill();
+    aiContext.fillStyle = '#102044';
+    aiContext.font = '700 28px Poppins, sans-serif';
+    aiContext.textAlign = 'center';
+    aiContext.textBaseline = 'middle';
+    aiContext.fillText('AI',centerX,centerY);
+
+    if(!prefersReducedMotion) requestAnimationFrame(drawAiScene);
+  }
+
+  aiScene.addEventListener('pointermove',event => {
+    const rect = aiScene.getBoundingClientRect();
+    scenePointer.targetX = (event.clientX - rect.left) / rect.width * 2 - 1;
+    scenePointer.targetY = (event.clientY - rect.top) / rect.height * 2 - 1;
+  });
+  aiScene.addEventListener('pointerleave',() => {scenePointer.targetX = 0; scenePointer.targetY = 0;});
+  function animateScenePointer(){
+    scenePointer.x += (scenePointer.targetX - scenePointer.x) * .06;
+    scenePointer.y += (scenePointer.targetY - scenePointer.y) * .06;
+    if(!prefersReducedMotion) requestAnimationFrame(animateScenePointer);
+  }
+  window.addEventListener('resize',resizeAiScene);
+  resizeAiScene();
+  animateScenePointer();
+  drawAiScene();
 }
 
 /* Ambient particle animation */
