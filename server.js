@@ -10,7 +10,30 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const GOOGLE_SHEET_ID = process.env.GOOGLE_SHEET_ID || '1GzbNJFIqSDKpiLel2jF7iv_ugeMllswExNeWRFGuLDE';
 const ENROLLMENTS_SHEET_NAME = process.env.ENROLLMENTS_SHEET_NAME || 'Sheet1';
-const ENROLLMENTS_SHEET_RANGE = `${ENROLLMENTS_SHEET_NAME}!A:G`;
+const ENROLLMENTS_SHEET_RANGE = `${ENROLLMENTS_SHEET_NAME}!A:L`;
+const PAYMENT_TIMEZONE = process.env.PAYMENT_TIMEZONE || 'Asia/Kolkata';
+
+function getPaymentDateFields(date = new Date()) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-IN', {
+        timeZone: PAYMENT_TIMEZONE,
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+    }).formatToParts(date).map(part => [part.type, part.value]));
+
+    return {
+        paymentDateTime: `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second} ${parts.dayPeriod}`,
+        paymentWeekday: parts.weekday,
+        paymentDate: parts.day,
+        paymentMonth: parts.month,
+        paymentYear: parts.year
+    };
+}
 
 // Middleware - Configure CORS for production
 app.use(cors({
@@ -183,6 +206,15 @@ async function saveToSheets(studentData) {
     }
 
     try {
+        // Keep the new date columns self-describing even on an existing sheet.
+        await sheets.spreadsheets.values.update({
+            spreadsheetId: GOOGLE_SHEET_ID,
+            range: `${ENROLLMENTS_SHEET_NAME}!H1:L1`,
+            valueInputOption: 'RAW',
+            requestBody: {
+                values: [['Payment Date & Time', 'Weekday', 'Date', 'Month', 'Year']]
+            }
+        });
         await sheets.spreadsheets.values.append({
             spreadsheetId: GOOGLE_SHEET_ID,
             range: ENROLLMENTS_SHEET_RANGE,
@@ -195,7 +227,12 @@ async function saveToSheets(studentData) {
                     studentData.amount,
                     studentData.paymentId,
                     studentData.orderId,
-                    studentData.enrolledAt
+                    studentData.enrolledAt,
+                    studentData.paymentDateTime,
+                    studentData.paymentWeekday,
+                    studentData.paymentDate,
+                    studentData.paymentMonth,
+                    studentData.paymentYear
                 ]]
             }
         });
@@ -230,7 +267,12 @@ async function getStudentsFromSheets() {
             amount: row[3] || '',
             paymentId: row[4] || '',
             orderId: row[5] || '',
-            enrolledAt: row[6] || ''
+            enrolledAt: row[6] || '',
+            paymentDateTime: row[7] || '',
+            paymentWeekday: row[8] || '',
+            paymentDate: row[9] || '',
+            paymentMonth: row[10] || '',
+            paymentYear: row[11] || ''
         }));
     } catch (error) {
         console.error('Failed to fetch from Sheets:', error.message);
@@ -357,6 +399,7 @@ app.post('/api/verify-payment', async (req, res) => {
         }
 
         // Save student data
+        const paymentDateFields = getPaymentDateFields();
         const studentData = {
             name,
             mobile,
@@ -364,7 +407,8 @@ app.post('/api/verify-payment', async (req, res) => {
             amount: (parseInt(process.env.ENROLLMENT_PRICE) || 3700) / 100,
             paymentId: razorpay_payment_id,
             orderId: razorpay_order_id,
-            enrolledAt: new Date().toISOString()
+            enrolledAt: new Date().toISOString(),
+            ...paymentDateFields
         };
 
         await saveToSheets(studentData);
@@ -464,9 +508,9 @@ app.get('/api/export', adminAuth, async (req, res) => {
     try {
         const students = await getStudentsFromSheets();
 
-        const csvHeader = 'Name,Mobile,Email,Amount,Payment ID,Order ID,Enrolled At\n';
+        const csvHeader = 'Name,Mobile,Email,Amount,Payment ID,Order ID,Enrolled At,Payment Date & Time,Weekday,Date,Month,Year\n';
         const csvRows = students.map(s =>
-            `"${s.name}","${s.mobile}","${s.email}","${s.amount}","${s.paymentId}","${s.orderId}","${s.enrolledAt}"`
+            `"${s.name}","${s.mobile}","${s.email}","${s.amount}","${s.paymentId}","${s.orderId}","${s.enrolledAt}","${s.paymentDateTime}","${s.paymentWeekday}","${s.paymentDate}","${s.paymentMonth}","${s.paymentYear}"`
         ).join('\n');
 
         res.setHeader('Content-Type', 'text/csv');

@@ -16,4 +16,5 @@ when the server restarts.
 After a successful Razorpay payment, enrollment details are appended to the
 enrollment sheet configured by `GOOGLE_SHEET_ID` and `ENROLLMENTS_SHEET_NAME`.
 The enrollment columns are: `Name | Mobile | Email | Amount | Payment ID |
-Order ID | Enrolled At`.
+Order ID | Enrolled At | Payment Date & Time | Weekday | Date | Month | Year`.
+Payment date fields use `PAYMENT_TIMEZONE`, which defaults to `Asia/Kolkata`.
