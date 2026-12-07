@@ -18,3 +18,5 @@ enrollment sheet configured by `GOOGLE_SHEET_ID` and `ENROLLMENTS_SHEET_NAME`.
 The enrollment columns are: `Name | Mobile | Email | Amount | Payment ID |
 Order ID | Enrolled At | Payment Date & Time | Weekday | Date | Month | Year`.
 Payment date fields use `PAYMENT_TIMEZONE`, which defaults to `Asia/Kolkata`.
+The backend resolves the first tab by `ENROLLMENTS_SHEET_GID=0`, so the tab does
+not have to be named `Sheet1`.

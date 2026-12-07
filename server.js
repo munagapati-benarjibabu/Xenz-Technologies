@@ -9,9 +9,41 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 5000;
 const GOOGLE_SHEET_ID = process.env.GOOGLE_SHEET_ID || '1GzbNJFIqSDKpiLel2jF7iv_ugeMllswExNeWRFGuLDE';
-const ENROLLMENTS_SHEET_NAME = process.env.ENROLLMENTS_SHEET_NAME || 'Sheet1';
-const ENROLLMENTS_SHEET_RANGE = `${ENROLLMENTS_SHEET_NAME}!A:L`;
+const ENROLLMENTS_SHEET_GID = Number(process.env.ENROLLMENTS_SHEET_GID || 0);
+let enrollmentSheetName = process.env.ENROLLMENTS_SHEET_NAME || 'Sheet1';
+let enrollmentSheetRange = `${enrollmentSheetName}!A:L`;
+let enrollmentSheetResolved = false;
 const PAYMENT_TIMEZONE = process.env.PAYMENT_TIMEZONE || 'Asia/Kolkata';
+
+function sheetRange(sheetName, cells) {
+    const escapedName = sheetName.replace(/'/g, "''");
+    return `'${escapedName}'!${cells}`;
+}
+
+enrollmentSheetRange = sheetRange(enrollmentSheetName, 'A:L');
+
+async function resolveEnrollmentSheetRange() {
+    if (enrollmentSheetResolved || !sheetsReady) return enrollmentSheetRange;
+
+    try {
+        const spreadsheet = await sheets.spreadsheets.get({
+            spreadsheetId: GOOGLE_SHEET_ID,
+            fields: 'sheets.properties'
+        });
+        const targetSheet = (spreadsheet.data.sheets || []).find(sheet =>
+            Number(sheet.properties?.sheetId) === ENROLLMENTS_SHEET_GID
+        );
+        if (targetSheet?.properties?.title) {
+            enrollmentSheetName = targetSheet.properties.title;
+            enrollmentSheetRange = sheetRange(enrollmentSheetName, 'A:L');
+        }
+    } catch (error) {
+        console.error('Failed to resolve enrollment sheet tab:', error.message);
+    }
+
+    enrollmentSheetResolved = true;
+    return enrollmentSheetRange;
+}
 
 function getPaymentDateFields(date = new Date()) {
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-IN', {
@@ -206,10 +238,11 @@ async function saveToSheets(studentData) {
     }
 
     try {
+        const enrollmentRange = await resolveEnrollmentSheetRange();
         // Keep the new date columns self-describing even on an existing sheet.
         await sheets.spreadsheets.values.update({
             spreadsheetId: GOOGLE_SHEET_ID,
-            range: `${ENROLLMENTS_SHEET_NAME}!H1:L1`,
+            range: sheetRange(enrollmentSheetName, 'H1:L1'),
             valueInputOption: 'RAW',
             requestBody: {
                 values: [['Payment Date & Time', 'Weekday', 'Date', 'Month', 'Year']]
@@ -217,7 +250,7 @@ async function saveToSheets(studentData) {
         });
         await sheets.spreadsheets.values.append({
             spreadsheetId: GOOGLE_SHEET_ID,
-            range: ENROLLMENTS_SHEET_RANGE,
+            range: enrollmentRange,
             valueInputOption: 'USER_ENTERED',
             requestBody: {
                 values: [[
@@ -252,9 +285,10 @@ async function getStudentsFromSheets() {
     }
 
     try {
+        const enrollmentRange = await resolveEnrollmentSheetRange();
         const response = await sheets.spreadsheets.values.get({
             spreadsheetId: GOOGLE_SHEET_ID,
-            range: ENROLLMENTS_SHEET_RANGE
+            range: enrollmentRange
         });
 
         const rows = response.data.values || [];
