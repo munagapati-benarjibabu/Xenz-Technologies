@@ -13,6 +13,7 @@ const ENROLLMENTS_SHEET_GID = Number(process.env.ENROLLMENTS_SHEET_GID || 0);
 let enrollmentSheetName = process.env.ENROLLMENTS_SHEET_NAME || 'Sheet1';
 let enrollmentSheetRange = `${enrollmentSheetName}!A:L`;
 let enrollmentSheetResolved = false;
+let enrollmentSheetAccess = false;
 const PAYMENT_TIMEZONE = process.env.PAYMENT_TIMEZONE || 'Asia/Kolkata';
 
 function sheetRange(sheetName, cells) {
@@ -30,6 +31,7 @@ async function resolveEnrollmentSheetRange() {
             spreadsheetId: GOOGLE_SHEET_ID,
             fields: 'sheets.properties'
         });
+        enrollmentSheetAccess = true;
         const targetSheet = (spreadsheet.data.sheets || []).find(sheet =>
             Number(sheet.properties?.sheetId) === ENROLLMENTS_SHEET_GID
         );
@@ -317,10 +319,13 @@ async function getStudentsFromSheets() {
 // ==================== API ROUTES ====================
 
 // Health check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+    if (sheetsReady) await resolveEnrollmentSheetRange();
     res.json({
         status: 'ok',
         sheetsConnected: sheetsReady,
+        enrollmentSheetAccessible: enrollmentSheetAccess,
+        enrollmentSheetName,
         razorpayConfigured: razorpayReady,
         whatsappConfigured: !!(process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_ACCESS_TOKEN)
     });
