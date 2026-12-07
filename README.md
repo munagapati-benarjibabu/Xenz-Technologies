@@ -12,3 +12,8 @@ these headers in row 1:
 Set `RATINGS_SHEET_NAME=Ratings` in the backend environment. If Google Sheets
 is not configured, ratings use the existing in-memory fallback and will reset
 when the server restarts.
+
+After a successful Razorpay payment, enrollment details are appended to the
+enrollment sheet configured by `GOOGLE_SHEET_ID` and `ENROLLMENTS_SHEET_NAME`.
+The enrollment columns are: `Name | Mobile | Email | Amount | Payment ID |
+Order ID | Enrolled At`.

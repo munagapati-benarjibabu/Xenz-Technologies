@@ -8,6 +8,9 @@ const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const GOOGLE_SHEET_ID = process.env.GOOGLE_SHEET_ID || '1GzbNJFIqSDKpiLel2jF7iv_ugeMllswExNeWRFGuLDE';
+const ENROLLMENTS_SHEET_NAME = process.env.ENROLLMENTS_SHEET_NAME || 'Sheet1';
+const ENROLLMENTS_SHEET_RANGE = `${ENROLLMENTS_SHEET_NAME}!A:G`;
 
 // Middleware - Configure CORS for production
 app.use(cors({
@@ -132,7 +135,7 @@ async function getRatingsFromSheets() {
 
     try {
         const response = await sheets.spreadsheets.values.get({
-            spreadsheetId: process.env.GOOGLE_SHEET_ID,
+            spreadsheetId: GOOGLE_SHEET_ID,
             range: RATINGS_SHEET_RANGE
         });
 
@@ -156,7 +159,7 @@ async function saveRating(ratingData) {
 
     try {
         await sheets.spreadsheets.values.append({
-            spreadsheetId: process.env.GOOGLE_SHEET_ID,
+            spreadsheetId: GOOGLE_SHEET_ID,
             range: RATINGS_SHEET_RANGE,
             valueInputOption: 'USER_ENTERED',
             requestBody: {
@@ -181,8 +184,8 @@ async function saveToSheets(studentData) {
 
     try {
         await sheets.spreadsheets.values.append({
-            spreadsheetId: process.env.GOOGLE_SHEET_ID,
-            range: 'Sheet1!A:G',
+            spreadsheetId: GOOGLE_SHEET_ID,
+            range: ENROLLMENTS_SHEET_RANGE,
             valueInputOption: 'USER_ENTERED',
             requestBody: {
                 values: [[
@@ -213,8 +216,8 @@ async function getStudentsFromSheets() {
 
     try {
         const response = await sheets.spreadsheets.values.get({
-            spreadsheetId: process.env.GOOGLE_SHEET_ID,
-            range: 'Sheet1!A:G'
+            spreadsheetId: GOOGLE_SHEET_ID,
+            range: ENROLLMENTS_SHEET_RANGE
         });
 
         const rows = response.data.values || [];
