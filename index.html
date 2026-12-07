@@ -608,8 +608,9 @@ ratingForm.addEventListener('submit', async event => {
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({email:ratingEmail.value.trim(), rating:selectedRating})
     });
-    const result = await response.json();
-    if(!response.ok) throw new Error(result.error || 'Unable to save rating');
+    const contentType = response.headers.get('content-type') || '';
+    const result = contentType.includes('application/json') ? await response.json() : {};
+    if(!response.ok) throw new Error(result.error || 'Rating service is temporarily unavailable. Please try again later.');
     renderRatingSummary(result);
     ratingStatus.textContent = 'Thank you. Your rating has been recorded.';
     ratingStatus.className = 'rating-status success';
