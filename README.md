@@ -1,6 +1,6 @@
 ## Student ratings
 
-The homepage starts at 3.2★ and lets each student submit one 1–5 star rating
+The homepage starts at 3.0★ and lets each student submit one 1–5 star rating
 with an email address. The public page displays only the average and number of
 ratings; email addresses are never returned by the public API.
 

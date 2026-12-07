@@ -411,7 +411,7 @@ footer{
         <p>AI Tools Covered</p>
       </div>
       <div class="stat">
-        <h2 id="average-rating">3.2★</h2>
+        <h2 id="average-rating">3.0★</h2>
         <p>Average Rating <span id="rating-count">Starting rating</span></p>
       </div>
     </div>
@@ -493,7 +493,7 @@ footer{
     <div class="rating-panel">
       <h2 id="rating-title">Rate Your Learning Experience</h2>
       <div class="rating-summary" aria-live="polite">
-        <strong id="rating-summary-value">3.2★</strong>
+        <strong id="rating-summary-value">3.0★</strong>
         <span id="rating-summary-count">Starting rating</span>
       </div>
       <form id="rating-form" class="rating-form">
@@ -555,7 +555,7 @@ const ratingStatus = document.getElementById('rating-status');
 let selectedRating = 0;
 
 function renderRatingSummary(summary){
-  const average = Number(summary.average || 3.2).toFixed(1);
+  const average = Number(summary.average || 3.0).toFixed(1);
   const count = Number(summary.count || 0);
   const countText = count ? `${count} student rating${count === 1 ? '' : 's'}` : 'Starting rating';
   document.getElementById('average-rating').textContent = `${average}★`;

@@ -109,7 +109,7 @@ async function sendWhatsAppConfirmation(phone, name) {
 let localStudents = [];
 let localRatings = [];
 
-const INITIAL_RATING = 3.2;
+const INITIAL_RATING = 3.0;
 const RATINGS_SHEET_RANGE = `${process.env.RATINGS_SHEET_NAME || 'Ratings'}!A:C`;
 
 function getRatingSummary(ratings) {
